@@ -15,7 +15,9 @@ import threading
 import time
 import urllib.request
 
-PASTA = os.environ.get("CARTEIRADA_LOGOS_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "logos")
+from banco import PASTA_DADOS
+
+PASTA = os.environ.get("CARTEIRADA_LOGOS_DIR") or os.path.join(PASTA_DADOS, "logos")
 FONTE = "https://icons.brapi.dev/icons/{}.svg"
 TICKER = re.compile(r"^[A-Z0-9]{4}\d{1,2}[A-Z]?$")
 SEM_LOGO_DIAS = 7

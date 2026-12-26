@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -72,6 +73,7 @@ def versao_app() -> str:
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
+from banco import PASTA_DADOS
 import rede  # noqa: F401  (conexão que não empaca em endereço morto; vale para o processo inteiro)
 from db import init_db, conectar, agora_iso, get_config, set_config, listar_configs_publicas
 from coletor import atualizar_tudo, atualizar_cotacoes, buscar_candles
@@ -154,6 +156,8 @@ LEGAIS = {"termos": {"titulo": "Termos de uso", "arquivo": "TERMOS.md"},
 # Rede local (opcional): CARTEIRADA_REDE=<IP desta máquina na rede> deixa outros aparelhos da mesma rede abrirem o app.
 # Sem a variável nada muda: só este computador acessa. O app não tem senha: com a rede aberta, quem estiver nela vê e altera tudo.
 REDE_IP = os.environ.get("CARTEIRADA_REDE", "").strip()
+ESQUEMA = "http"
+PRAZO_STREAM_S = None   # a Vercel corta a conexão aos 300 s: lá o stream termina antes e o navegador reconecta
 HOSTS_ACEITOS = {"localhost", "127.0.0.1"} | ({REDE_IP} if REDE_IP else set())
 
 
@@ -190,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         host = self.headers.get("Host", "").lower()
         origin = self.headers.get("Origin")
-        if host.split(":")[0] not in HOSTS_ACEITOS or (origin and origin != "http://"+host):
+        if host.split(":")[0] not in HOSTS_ACEITOS or (origin and origin != ESQUEMA+"://"+host):
             self.send_error(403)
             return False
         return True
@@ -274,12 +278,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
         fila = PREGAO.inscrever()
+        fim = time.monotonic() + PRAZO_STREAM_S if PRAZO_STREAM_S else float("inf")
         try:
             self.wfile.write(b"retry: 3000\n\n")
             self.wfile.write(serializar_evento_sse({"tipo": "conectado", "assistindo": sorted(PREGAO.assistindo), "em_pregao": pregao_aberto_agora(),
                                                     "versao_app": versao_app()}))
             self.wfile.flush()
-            while True:
+            while time.monotonic() < fim:
                 try:
                     ev = fila.get(timeout=15)
                     self.wfile.write(serializar_evento_sse(ev))
@@ -335,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
                        categoria, ticker, temas, evento_tipo, direcao, novidade_score, entidades, imagem, resumo
                 FROM (
                     SELECT *, ROW_NUMBER() OVER (PARTITION BY categoria ORDER BY publicado_ts DESC, id DESC) AS pos FROM noticias
-                ) WHERE pos <= 30
+                ) t WHERE pos <= 30
                 ORDER BY publicado_ts DESC, id DESC
                 """
             ).fetchall():
@@ -1378,7 +1383,7 @@ class Handler(BaseHTTPRequestHandler):
                 aporte_extra_simulado=float(body.get("aporte_extra_simulado") if body.get("aporte_extra_simulado") not in (None, "") else 250.0),
                 corte_dividendo_pct=float(body.get("corte_dividendo_pct") if body.get("corte_dividendo_pct") not in (None, "") else 30.0),
                 dy_carteira_pct=float(body.get("dy_carteira_pct") if body.get("dy_carteira_pct") not in (None, "") else 7.0),
-                db_path=os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(BASE_DIR, "data", "carteirada.db"),
+                db_path=os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(PASTA_DADOS, "carteirada.db"),
                 crescimento_aporte_aa_pct=float(body.get("crescimento_aporte_aa_pct") or 0),
                 prazo_desejado_anos=float(body.get("prazo_desejado_anos") or 0),
                 renda_mensal_desejada=float(body.get("renda_mensal_desejada") or 0) if str(body.get("objetivo") or "valor") == "renda" else 0.0,

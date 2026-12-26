@@ -18,14 +18,14 @@ import io
 import json
 import math
 import os
-import sqlite3
+from banco import PASTA_DADOS, sqlite3
 import threading
 import urllib.request
 import zipfile
 from datetime import date, datetime, timedelta
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PASTA = os.path.join(BASE_DIR, "data", "b3_opcoes")
+PASTA = os.path.join(PASTA_DADOS, "b3_opcoes")
 URL_DIA = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D{ddmmaaaa}.ZIP"
 URL_POS = "https://arquivos.b3.com.br/api/download/requestname?fileName=DerivativesOpenPositionFile&date={iso}"
 URL_TOKEN = "https://arquivos.b3.com.br/api/download/?token={token}"
@@ -320,7 +320,7 @@ def ativos_com_opcoes(limite: int = 40) -> dict:
         rows = c.execute("""
             SELECT b.ticker, SUM(s.negocios) neg, SUM(s.volume) vol, COUNT(*) series, MAX(b.fechamento) fech
             FROM opcoes_serie s JOIN opcoes_base b ON b.data = s.data AND b.isin = s.isin_base
-            WHERE s.data = ? AND length(b.ticker) <= 6 GROUP BY b.ticker HAVING neg > 0 ORDER BY neg DESC LIMIT ?""", (dt, limite)).fetchall()
+            WHERE s.data = ? AND length(b.ticker) <= 6 GROUP BY b.ticker HAVING SUM(s.negocios) > 0 ORDER BY neg DESC LIMIT ?""", (dt, limite)).fetchall()
     return {"ok": True, "data": dt, "ativos": [{"ticker": r[0], "negocios": r[1], "volume": round(r[2] or 0, 2), "series": r[3], "fechamento": r[4]} for r in rows]}
 
 

@@ -15,7 +15,7 @@ import html
 import json
 import os
 import re
-import sqlite3
+from banco import PASTA_DADOS, existe, sqlite3
 import time
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -324,9 +324,8 @@ def coletar_yahoo(conn: sqlite3.Connection, ticker: str, fii: bool = False) -> i
 # ------------------------------------------------------------------ fila de prioridade
 def tickers_da_carteira() -> list[str]:
     """Ativos da carteira do usuário (banco principal), coletados primeiro e todo dia."""
-    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p = os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(base, "data", "carteirada.db")
-    if not os.path.exists(p):
+    p = os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(PASTA_DADOS, "carteirada.db")
+    if not existe(p):
         return []
     try:
         c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)

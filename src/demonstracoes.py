@@ -17,7 +17,8 @@ import os
 import re
 import urllib.request
 import zipfile
-from db import conectar, agora_iso, BASE_DIR
+from banco import PASTA_DADOS
+from db import conectar, agora_iso
 from identidade import identificar_ativo, EMISSORES_CONHECIDOS
 from regras_ir import TICKER_B3
 
@@ -437,7 +438,7 @@ def mapa_ticker_cnpj() -> dict[str, str]:
     (quem ainda não entregou o cadastro do ano continua aparecendo pelo do ano passado).
     """
     from datetime import date
-    cache_dir = os.path.join(BASE_DIR, "data", "cvm_cache")
+    cache_dir = os.path.join(PASTA_DADOS, "cvm_cache")
     os.makedirs(cache_dir, exist_ok=True)
     ano = date.today().year
     chave = []
@@ -715,7 +716,7 @@ def completar_acoes_cvm(anos: list[int] | None = None, db_path: str | None = Non
     É o que permite ao Piotroski conferir 'sem emissão de novas ações' comparando um ano com o outro.
     """
     mapa = _mapa_cvm_tickers(db_path=db_path, extras=tickers_extras)
-    cache_dir = os.path.join(BASE_DIR, "data", "cvm_cache")
+    cache_dir = os.path.join(PASTA_DADOS, "cvm_cache")
     if not mapa or not os.path.isdir(cache_dir):
         return 0
     anos = anos or sorted(int(m) for m in re.findall(r"dfp_cia_aberta_(\d{4})\.zip", " ".join(os.listdir(cache_dir))))
@@ -778,7 +779,7 @@ def coletar_cvm_dfp(anos: list[int] | None = None, limite_anos: int = 5, db_path
         }
 
     alvo_keys = set(mapa.keys())
-    cache_dir = os.path.join(BASE_DIR, "data", "cvm_cache")
+    cache_dir = os.path.join(PASTA_DADOS, "cvm_cache")
     os.makedirs(cache_dir, exist_ok=True)
     now = agora_iso()
     salvos_total = 0
@@ -980,7 +981,7 @@ def coletar_cvm_itr(anos: list[int] | None = None, db_path: str | None = None, t
     if not mapa:
         return {"ok": True, "salvos": 0, "aviso": "Nenhuma ação BR com CD_CVM/CNPJ."}
     alvo_keys = set(mapa.keys())
-    cache_dir = os.path.join(BASE_DIR, "data", "cvm_cache")
+    cache_dir = os.path.join(PASTA_DADOS, "cvm_cache")
     os.makedirs(cache_dir, exist_ok=True)
     now = agora_iso()
     salvos = 0
@@ -1143,7 +1144,7 @@ def sincronizar_balancos_mercado(db_path: str | None = None) -> dict:
     if not mapa:
         return {"ok": True, "salvos": 0, "aviso": "memória da B3 ainda vazia; tenta de novo na próxima rodada"}
     ano = date.today().year
-    cache_dir = os.path.join(BASE_DIR, "data", "cvm_cache")
+    cache_dir = os.path.join(PASTA_DADOS, "cvm_cache")
     for a in (ano - 1, ano):   # garante os arquivos (ano corrente rebaixa se tiver mais de 3 dias)
         _baixar_cvm(f"https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/itr_cia_aberta_{a}.zip",
                     os.path.join(cache_dir, f"itr_cia_aberta_{a}.zip"), idade_max_dias=3 if a == ano else 40)

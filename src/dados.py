@@ -25,6 +25,8 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone, timedelta
 
+from banco import assinatura as assinatura_do_banco, existe
+
 import rede  # noqa: F401  (conexão que não empaca em endereço morto)
 from db import conectar, agora_iso, hoje_iso
 from renda_fixa import avaliar_renda_fixa
@@ -497,7 +499,7 @@ def completar_com_pregao_oficial(ticker: str, classe: str = "acao_br", db_path: 
 
     tk = ticker.strip().upper()
     caminho = bolsa_path or bh.caminho_banco()
-    if not _eh_ativo_b3(tk, classe) or not os.path.exists(caminho):
+    if not _eh_ativo_b3(tk, classe) or not existe(caminho):
         return 0
     with conectar(db_path) as conn:
         ult = conn.execute(
@@ -638,12 +640,8 @@ def _assinatura_banco(caminho: str):
     try:
         from db import get_db_path
         arq = caminho or get_db_path()
-        a = os.stat(arq)
-        try:
-            w = os.stat(arq + "-wal")
-            return (arq, a.st_mtime_ns, a.st_size, w.st_mtime_ns, w.st_size)
-        except OSError:
-            return (arq, a.st_mtime_ns, a.st_size)
+        a = assinatura_do_banco(arq)
+        return a and (arq, *a)
     except Exception:
         return None
 

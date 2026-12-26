@@ -1,12 +1,12 @@
 """Camada SQLite do Carteirada V2.0 com migrações versionadas e não destrutivas."""
 import contextlib
 import os
-import sqlite3
+from banco import PASTA_DADOS, sqlite3
 from datetime import datetime, timezone, timedelta
 
 BRT = timezone(timedelta(hours=-3))
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(BASE_DIR, "data", "carteirada.db")
+DB_PATH = os.environ.get("CARTEIRADA_DB_PATH") or os.path.join(PASTA_DADOS, "carteirada.db")
 
 
 def get_db_path() -> str:

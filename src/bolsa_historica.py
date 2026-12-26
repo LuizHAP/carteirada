@@ -7,7 +7,7 @@ com os arquivos diários da B3. Preços antigos são convertidos das moedas ante
 from __future__ import annotations
 
 import os
-import sqlite3
+from banco import PASTA_DADOS, POSTGRES, sqlite3
 import tempfile
 import threading
 import time
@@ -20,7 +20,7 @@ import rede  # noqa: F401  (conexão que não empaca em endereço morto)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL_ANO = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A{ano}.ZIP"
 URL_DIA = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D{ddmmaaaa}.ZIP"
-PRIMEIRO_ANO = 1986
+PRIMEIRO_ANO = int(os.environ.get("CARTEIRADA_BOLSA_DESDE") or 1986)
 ANOS_PRIORITARIOS = 3  # baixados primeiro: depois disso o app já é usável
 # anos relidos só pelas marcas de data ex, para quem importou os pregões antes desta camada existir: cobre o
 # que vem antes do registro de valores (o Fundamentus guarda só os últimos 10 anos de FII). Daqui em diante a
@@ -54,7 +54,7 @@ MARCOS_BR = {
 
 
 def caminho_banco() -> str:
-    return os.environ.get("CARTEIRADA_BOLSA_DB_PATH") or os.path.join(BASE_DIR, "data", "bolsa.db")
+    return os.environ.get("CARTEIRADA_BOLSA_DB_PATH") or os.path.join(PASTA_DADOS, "bolsa.db")
 
 
 def conectar(caminho: str | None = None) -> sqlite3.Connection:
@@ -353,6 +353,12 @@ def _ler_estado(conn: sqlite3.Connection) -> dict:
     return dict(r)
 
 
+def _sincronizando(e: dict) -> bool:
+    if POSTGRES:   # quem sincroniza pode estar em outra máquina: vale a última notícia
+        return time.time() - (e.get("atualizado_em") or 0) < 120
+    return _pid_vivo(e.get("pid"))
+
+
 def _pid_vivo(pid) -> bool:
     if not pid:
         return False
@@ -414,7 +420,7 @@ class SincronizadorBolsa:
                 et = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM sync_etapa")}
         except sqlite3.Error:
             et = {}
-        if e["fase"] in FASES_ATIVAS and not _pid_vivo(e.get("pid")):
+        if e["fase"] in FASES_ATIVAS and not _sincronizando(e):
             e["fase"] = "parado"  # o processo morreu no meio: retoma na próxima abertura
         ano_atual = date.today().year
         todos = list(range(PRIMEIRO_ANO, ano_atual + 1))

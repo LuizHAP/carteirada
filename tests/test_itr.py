@@ -63,7 +63,7 @@ class TestITR(unittest.TestCase):
         self.d = demonstracoes
         os.makedirs(os.path.join(self.tmp.name, "data", "cvm_cache"))
         zip_itr(os.path.join(self.tmp.name, "data", "cvm_cache", "itr_cia_aberta_2025.zip"), 2025)
-        self.p = [mock.patch.object(demonstracoes, "BASE_DIR", self.tmp.name),
+        self.p = [mock.patch.object(demonstracoes, "PASTA_DADOS", os.path.join(self.tmp.name, "data")),
                   mock.patch.object(demonstracoes, "_mapa_cvm_tickers", return_value={"CVM:9999": ["TEST3"]}),
                   mock.patch.object(demonstracoes, "_baixar_cvm", return_value=True)]
         for x in self.p:

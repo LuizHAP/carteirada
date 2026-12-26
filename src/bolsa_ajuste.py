@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
+from banco import assinatura as assinatura_do_banco, existe, sqlite3
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -367,26 +367,13 @@ _VERSAO_MEMO: dict = {}   # arquivo → (assinatura do arquivo, versão): seis c
 def _versao_memoria(conn: sqlite3.Connection) -> tuple:
     """Versão da memória, relida só quando o arquivo do banco mudou (pregão ou evento novo invalida as séries)."""
     arq = _arquivo(conn)
-    assinatura = _assinatura_arquivo(arq)
+    assinatura = assinatura_do_banco(arq)
     m = _VERSAO_MEMO.get(arq)
     if m and assinatura is not None and m[0] == assinatura and conn.total_changes == 0:
         return m[1]
     v = _versao_memoria_ler(conn)
     _VERSAO_MEMO[arq] = (assinatura, v)
     return v
-
-
-def _assinatura_arquivo(arq: str):
-    """Muda a cada gravação no banco (arquivo principal ou WAL): a versão é relida só quando algo mudou."""
-    try:
-        a = os.stat(arq)
-        try:
-            w = os.stat(arq + "-wal")
-            return (a.st_mtime_ns, a.st_size, w.st_mtime_ns, w.st_size)
-        except OSError:
-            return (a.st_mtime_ns, a.st_size)
-    except (OSError, TypeError):
-        return None
 
 
 def _versao_memoria_ler(conn: sqlite3.Connection) -> tuple:
@@ -401,7 +388,7 @@ def _versao_memoria_ler(conn: sqlite3.Connection) -> tuple:
 
 
 def _arquivo(conn: sqlite3.Connection) -> str:
-    return conn.execute("PRAGMA database_list").fetchone()[2]
+    return getattr(conn, "caminho", None) or conn.execute("PRAGMA database_list").fetchone()[2]
 
 
 def serie(ticker: str, desde: int | None = None, conn: sqlite3.Connection | None = None, inteira: bool = False) -> dict:
@@ -725,7 +712,7 @@ def _aprovacoes_do_papel(ticker: str) -> list[tuple[int, int]]:
         return _APROVACOES[chave][1]
     lst: list[tuple[int, int]] = []
     try:
-        if os.path.exists(p):
+        if existe(p):
             c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
             try:
                 lst = [(int(r[0]), int(r[1])) for r in c.execute(

@@ -20,14 +20,53 @@ import threading
 import time
 from datetime import datetime
 
-PASTA = os.environ.get("CARTEIRADA_CACHE_VIVO_DIR") or os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cache_vivo")
+from banco import PASTA_DADOS, POSTGRES
+
+PASTA = os.environ.get("CARTEIRADA_CACHE_VIVO_DIR") or os.path.join(PASTA_DADOS, "cache_vivo")
 
 _trava = threading.Lock()
 _itens: dict[str, dict] = {}        # chave → {"dados", "t", "sujo"}
 _calculando: dict[str, threading.Event] = {}
 _versao_mudanca = 0                 # sobe a cada ação que muda dados
 _chegadas = 0                       # sobe a cada dado novo trazido por uma rotina
+
+
+_marcas_vistas: dict[str, str] = {}
+_marcas_em = 0.0
+
+
+def _gravar_marca(chave: str) -> None:
+    from db import set_config
+    try:
+        _marcas_vistas[chave] = valor = f"{time.time():.6f}"
+        set_config(chave, valor)
+    except Exception:
+        pass
+
+
+def _ver_outras_instancias() -> None:
+    """Com Postgres pode haver vários servidores: a mudança feita em um precisa derrubar o retrato guardado nos outros."""
+    global _marcas_em, _versao_mudanca, _chegadas
+    if not POSTGRES or time.monotonic() - _marcas_em < 1:
+        return
+    _marcas_em = time.monotonic()
+    try:
+        from db import conectar
+        with conectar() as c:
+            novas = dict(tuple(r) for r in c.execute("SELECT chave, valor FROM config WHERE chave IN ('vivo_mudanca', 'vivo_chegada')"))
+    except Exception:
+        return
+    with _trava:
+        if novas.get("vivo_mudanca", "") > _marcas_vistas.get("vivo_mudanca", ""):
+            _versao_mudanca += 1
+            for it in _itens.values():
+                it["sujo"] = True
+        if novas.get("vivo_chegada", "") > _marcas_vistas.get("vivo_chegada", ""):
+            _chegadas += 1
+            for it in _itens.values():
+                it["velho"] = True
+        for k, v in novas.items():
+            _marcas_vistas[k] = max(v, _marcas_vistas.get(k, ""))
 
 
 def _arquivo(chave: str) -> str:
@@ -47,6 +86,8 @@ def _do_disco(chave: str) -> dict | None:
 
 def _versao_mudanca_disco() -> str:
     """Marca gravada a cada mudança sua: retrato em disco de antes da mudança não é servido."""
+    if POSTGRES:
+        return _marcas_vistas.get("vivo_mudanca", "")
     try:
         with open(os.path.join(PASTA, "_mudanca"), encoding="utf-8") as f:
             return f.read().strip()
@@ -106,6 +147,7 @@ def _com_idade(item: dict, atualizando: bool) -> dict:
 
 def servir(chave: str, fn, prazo_s: float, persistir: bool = True):
     """Resposta da chave: a guardada na hora (recalcula atrás se venceu) ou, sem nenhuma, calculada agora."""
+    _ver_outras_instancias()
     item = _itens.get(chave)
     if item is None and persistir:
         item = _do_disco(chave)
@@ -150,6 +192,8 @@ def invalidar() -> None:
         _versao_mudanca += 1
         for it in _itens.values():
             it["sujo"] = True
+    if POSTGRES:
+        return _gravar_marca("vivo_mudanca")
     try:
         os.makedirs(PASTA, exist_ok=True)
         with open(os.path.join(PASTA, "_mudanca"), "w", encoding="utf-8") as f:
@@ -167,6 +211,8 @@ def envelhecer() -> None:
         _chegadas += 1
         for it in _itens.values():
             it["velho"] = True
+    if POSTGRES:
+        _gravar_marca("vivo_chegada")
 
 
 def chegadas() -> int:

@@ -832,7 +832,7 @@ def atualizar_noticias(db_path: str | None = None) -> dict:
             DELETE FROM noticias WHERE id NOT IN (
                 SELECT id FROM (
                     SELECT id, ROW_NUMBER() OVER (PARTITION BY categoria ORDER BY publicado_ts DESC, id DESC) AS pos FROM noticias
-                ) WHERE pos <= 80
+                ) t WHERE pos <= 80
             )
             """
         )

@@ -50,10 +50,10 @@ def _registro_b3(tk: str) -> tuple[str, str, str] | None:
     """(codbdi, nome, especificação) do papel no histórico oficial de pregões da B3 (bolsa.db, desde 1986). Guarda
     também os papéis que já saíram da bolsa (fundo incorporado, empresa que fechou o capital). None sem o banco."""
     import os
-    import sqlite3
+    from banco import existe, sqlite3
     from bolsa_historica import caminho_banco
     p = caminho_banco()
-    if not os.path.exists(p):
+    if not existe(p):
         return None
     try:
         c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)

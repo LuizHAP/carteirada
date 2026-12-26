@@ -12,7 +12,7 @@ desdobramento (ou grupamento) na data do primeiro pregão do ticker novo.
 """
 from __future__ import annotations
 
-import sqlite3
+from banco import sqlite3
 from datetime import date, datetime
 
 # (antigo, novo, fator, nota). Um antecessor por ticker novo: é a linha de preço que a bola de neve segue.

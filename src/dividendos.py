@@ -14,7 +14,7 @@ import io
 import json
 import math
 import os
-import sqlite3
+from banco import existe, sqlite3
 from datetime import date, datetime, timedelta
 from db import conectar, agora_iso, hoje_iso
 from identidade import identificar_ativo
@@ -754,7 +754,7 @@ def _eventos_fundamentus_carteira(conn) -> tuple[list[dict], dict[str, str]]:
     try:
         import bolsa_historica as bh
         caminho = bh.caminho_banco()
-        if not os.path.exists(caminho):
+        if not existe(caminho):
             return [], inicio
         bc = sqlite3.connect(caminho)
         bc.row_factory = sqlite3.Row
@@ -793,7 +793,7 @@ def _eventos_reserva_carteira(inicio: dict[str, str]) -> tuple[list[dict], set[s
     try:
         import bolsa_ajuste as ba
         import bolsa_historica as bh
-        if not os.path.exists(bh.caminho_banco()):
+        if not existe(bh.caminho_banco()):
             return out, vistos
         bc = bh.conectar()
     except Exception:
@@ -964,7 +964,7 @@ def aplicar_limite_dividendos(db_path: str | None = None) -> int:
             "FROM proventos WHERE tipo_evento = 'dividendo' AND status != 'CANCELADO' AND UPPER(COALESCE(moeda, 'BRL')) = 'BRL' "
             "AND COALESCE(regra_tributaria, '') != 'OVERRIDE_USUARIO'")]
         hoje_q = {str(r[0]).upper(): float(r[1] or 0) for r in conn.execute(
-            "SELECT ticker, SUM(quantidade) FROM ativos WHERE classe != 'renda_fixa' GROUP BY UPPER(ticker)")}
+            "SELECT MIN(ticker), SUM(quantidade) FROM ativos WHERE classe != 'renda_fixa' GROUP BY UPPER(ticker)")}
 
         def bruto_real(r):   # sem histórico, a linha guarda o valor por ação: estima com a quantidade de hoje, como a aba
             if r["quantidade_elegivel"] is not None:
@@ -999,7 +999,7 @@ def _fator_qtd_depois(tk: str, dia: str, memo: dict) -> float:
         try:
             import bolsa_ajuste as ba
             import bolsa_historica as bh
-            if os.path.exists(bh.caminho_banco()):
+            if existe(bh.caminho_banco()):
                 bc = bh.conectar()
                 try:
                     serie = ba.serie(tk, conn=bc)

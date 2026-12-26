@@ -1,0 +1,11 @@
+.git
+.github
+data
+tests
+testar_tudo.py
+widget
+whatsapp
+ferramentas
+*.bat
+*.command
+.env*

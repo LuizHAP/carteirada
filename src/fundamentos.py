@@ -127,7 +127,7 @@ def listar_fundamentos_carteira() -> list[dict]:
             SELECT a.ticker, a.nome, a.setor, a.classe, f.*
             FROM ativos a
             JOIN fundamentos f ON UPPER(a.ticker) = UPPER(f.ticker)
-            GROUP BY UPPER(a.ticker)
+            WHERE a.id = (SELECT MIN(b.id) FROM ativos b WHERE UPPER(b.ticker) = UPPER(a.ticker))
             ORDER BY f.roic DESC
             """
         ).fetchall()

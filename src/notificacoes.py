@@ -93,6 +93,9 @@ def obter_segredo_canal(canal: str) -> tuple[str | None, str]:
     chave = (canal or "").strip().lower()
     if chave in _SEGREDOS_SESSAO:
         return _SEGREDOS_SESSAO[chave], "sessao"
+    do_ambiente = os.environ.get("CARTEIRADA_SEGREDO_" + re.sub(r"\W", "_", chave).upper())
+    if do_ambiente:
+        return do_ambiente, "ambiente"
     if _keychain_disponivel():
         try:
             proc = subprocess.run(

@@ -6,7 +6,7 @@ o que é obrigatório para olhar a bolsa antes do Plano Real.
 from __future__ import annotations
 
 import json
-import sqlite3
+from banco import sqlite3
 import time
 import urllib.error
 import urllib.request

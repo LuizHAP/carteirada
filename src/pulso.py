@@ -6,7 +6,7 @@ Nada aqui calcula nada pesado: são MAX/COUNT em tabelas indexadas.
 from __future__ import annotations
 
 import hashlib
-import sqlite3
+from banco import sqlite3
 
 from db import conectar
 

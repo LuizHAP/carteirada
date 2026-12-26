@@ -16,9 +16,9 @@ import urllib.request
 import zipfile
 from datetime import date
 
-from db import BASE_DIR
+from banco import PASTA_DADOS
 
-CACHE = os.path.join(BASE_DIR, "data", "cvm_cache")
+CACHE = os.path.join(PASTA_DADOS, "cvm_cache")
 URL_FII = "https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_{ano}.zip"
 URL_FIAGRO = "https://dados.cvm.gov.br/dados/FIAGRO/DOC/INF_MENSAL/DADOS/inf_mensal_fiagro_{am}.zip"
 IDADE_MAX_DIAS = 7

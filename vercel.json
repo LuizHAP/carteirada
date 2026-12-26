@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": "publico",
+  "regions": ["gru1"],
+  "functions": {
+    "api/index.py": { "maxDuration": 300 },
+    "api/leves.py": { "maxDuration": 300, "experimentalTriggers": [{ "type": "schedule/v1beta" }] },
+    "api/pesadas.py": { "maxDuration": 300, "experimentalTriggers": [{ "type": "schedule/v1beta" }] },
+    "api/bolsa.py": { "maxDuration": 300, "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "schedules": {
+    "leves": { "schedule": "0 10-19 * * 1-5", "timezone": "America/Sao_Paulo", "function": "api/leves" },
+    "pesadas": { "schedule": "0,30 20-22 * * *", "timezone": "America/Sao_Paulo", "function": "api/pesadas" },
+    "bolsa": { "schedule": "15,45 21-22 * * 1-5", "timezone": "America/Sao_Paulo", "function": "api/bolsa" }
+  }
+}
